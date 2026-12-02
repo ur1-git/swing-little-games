@@ -1,0 +1,3 @@
+Opcional: coloca aquí tus propias imágenes (PNG) para sustituir las que dibuja el programa:
+  banner.png, tres.png, parejas.png, adivina.png, snake.png
+Si no existen, la aplicación las dibuja por código.
