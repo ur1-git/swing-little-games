@@ -59,6 +59,9 @@ public class Imagenes {
             case "snake":
                 dibujarSnake(g, w, h);
                 break;
+            case "cripta":
+                dibujarCripta(g, w, h);
+                break;
             default:
                 g.setColor(Color.GRAY);
                 g.fillRect(0, 0, w, h);
@@ -147,6 +150,27 @@ public class Imagenes {
     private static void fondo(Graphics2D g, int w, int h, Color c) {
         g.setColor(c);
         g.fillRoundRect(0, 0, w, h, 24, 24);
+    }
+
+    private static void dibujarCripta(Graphics2D g, int w, int h) {
+        fondo(g, w, h, new Color(34, 26, 39));
+        int unidad = Math.min(w, h) / 18;
+        int x = (w - unidad * 16) / 2;
+        int y = (h - unidad * 16) / 2;
+        g.setColor(new Color(98, 70, 76));
+        g.fillRect(x + unidad * 2, y + unidad * 5, unidad * 12, unidad * 10);
+        g.fillRect(x + unidad * 4, y + unidad * 3, unidad * 8, unidad * 3);
+        g.fillRect(x + unidad * 6, y + unidad * 2, unidad * 4, unidad * 2);
+        g.setColor(new Color(47, 33, 47));
+        g.fillRect(x + unidad * 4, y + unidad * 6, unidad * 8, unidad * 9);
+        g.fillRect(x + unidad * 6, y + unidad * 4, unidad * 4, unidad * 2);
+        g.setColor(new Color(195, 141, 93));
+        g.fillRect(x + unidad * 7, y + unidad * 6, unidad * 2, unidad * 7);
+        g.setColor(new Color(236, 208, 174));
+        g.fillRect(x + unidad * 8, y + unidad * 5, unidad, unidad * 8);
+        g.setColor(new Color(156, 99, 69));
+        g.fillRect(x + unidad * 5, y + unidad * 12, unidad * 6, unidad);
+        g.fillRect(x + unidad * 7, y + unidad * 13, unidad * 2, unidad * 2);
     }
 
     private static void centrado(Graphics2D g, String s, int cx, int cy) {

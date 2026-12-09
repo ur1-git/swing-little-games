@@ -38,13 +38,13 @@ public class Lanzador extends JFrame {
         setLayout(new BorderLayout(10, 10));
 
         // Imagen de cabecera
-        JLabel banner = new JLabel(Imagenes.icono("banner", 900, 110));
+        JLabel banner = new JLabel(Imagenes.icono("banner", 1080, 110));
         banner.setHorizontalAlignment(SwingConstants.CENTER);
         banner.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
         add(banner, BorderLayout.NORTH);
 
         // Tarjetas de los juegos
-        JPanel juegos = new JPanel(new GridLayout(1, 4, 15, 0));
+        JPanel juegos = new JPanel(new GridLayout(1, 0, 15, 0));
         juegos.setBorder(BorderFactory.createEmptyBorder(0, 15, 0, 15));
 
         juegos.add(crearTarjeta("Tres en raya", "tres", () -> configurar(
@@ -60,6 +60,10 @@ public class Lanzador extends JFrame {
         juegos.add(crearTarjeta("Snake", "snake", () -> configurar(
                 "Snake", "Velocidad", new String[]{"Lenta", "Normal", "Rápida"}, 1,
                 (nombre, nivel) -> new Snake(nombre, INTERVALOS_SNAKE[nivel]))));
+        juegos.add(crearTarjeta("Cripta del Ocaso", "cripta", () -> {
+            String nombre = pedirNombre("Cripta del Ocaso", null);
+            if (nombre != null) new Mazmorra(nombre).setVisible(true);
+        }));
         add(juegos, BorderLayout.CENTER);
 
         // Botón salir
@@ -69,7 +73,7 @@ public class Lanzador extends JFrame {
         sur.add(salir);
         add(sur, BorderLayout.SOUTH);
 
-        setSize(960, 470);
+        setSize(1140, 470);
         setLocationRelativeTo(null);
     }
 
@@ -98,19 +102,28 @@ public class Lanzador extends JFrame {
 
     private void configurar(String titulo, String ajuste, String[] opciones, int seleccion,
                              BiFunction<String, Integer, JFrame> crearJuego) {
-        JTextField nombre = new JTextField(ultimoNombre, 24);
         JComboBox<String> lista = new JComboBox<>(opciones);
         lista.setSelectedIndex(seleccion);
-        JLabel etiquetaNombre = new JLabel("Nombre");
-        etiquetaNombre.setLabelFor(nombre);
         JLabel etiquetaAjuste = new JLabel(ajuste);
         etiquetaAjuste.setLabelFor(lista);
+        JPanel ajustes = new JPanel(new GridLayout(1, 2, 8, 0));
+        ajustes.add(etiquetaAjuste);
+        ajustes.add(lista);
+        String jugador = pedirNombre(titulo, ajustes);
+        if (jugador != null) crearJuego.apply(jugador, lista.getSelectedIndex()).setVisible(true);
+    }
 
-        JPanel configuracion = new JPanel(new GridLayout(0, 2, 8, 8));
-        configuracion.add(etiquetaNombre);
-        configuracion.add(nombre);
-        configuracion.add(etiquetaAjuste);
-        configuracion.add(lista);
+    private String pedirNombre(String titulo, JPanel ajustes) {
+        JTextField nombre = new JTextField(ultimoNombre, 24);
+        JLabel etiquetaNombre = new JLabel("Nombre");
+        etiquetaNombre.setLabelFor(nombre);
+
+        JPanel filaNombre = new JPanel(new GridLayout(1, 2, 8, 0));
+        filaNombre.add(etiquetaNombre);
+        filaNombre.add(nombre);
+        JPanel configuracion = new JPanel(new GridLayout(0, 1, 0, 8));
+        configuracion.add(filaNombre);
+        if (ajustes != null) configuracion.add(ajustes);
         nombre.addHierarchyListener(evento -> {
             if ((evento.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && nombre.isShowing()) {
                 SwingUtilities.invokeLater(nombre::requestFocusInWindow);
@@ -123,12 +136,12 @@ public class Lanzador extends JFrame {
             String jugador = nombre.getText().trim();
             if (!jugador.isEmpty() && jugador.length() <= 24) {
                 ultimoNombre = jugador;
-                crearJuego.apply(jugador, lista.getSelectedIndex()).setVisible(true);
-                return;
+                return jugador;
             }
             JOptionPane.showMessageDialog(this, "Introduce un nombre de entre 1 y 24 caracteres.",
                     titulo, JOptionPane.WARNING_MESSAGE);
         }
+        return null;
     }
 
     public static void main(String[] args) {
