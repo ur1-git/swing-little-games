@@ -4,100 +4,117 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridLayout;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
 
-/** Juego de memoria: encuentra las 8 parejas de símbolos. */
+/** Juego de memoria: encuentra todas las parejas de símbolos. */
 public class Parejas extends JFrame {
 
     private static final long serialVersionUID = 1L;
     private static final String[] SIMBOLOS = {"★", "♥", "♦", "♣", "♠", "●", "▲", "■"};
+    private static final int COLUMNAS = 4;
 
-    private final JButton[] cartas = new JButton[16];
-    private final String[] valores = new String[16];
-    private final boolean[] encontrada = new boolean[16];
+    private final int totalParejas;
+    private final String[] valores;
+    private final boolean[] encontrada;
     private final JLabel lblIntentos = new JLabel("Intentos: 0", SwingConstants.CENTER);
+    private final Marcador marcador;
+    private final Tablero tablero;
+    private final Timer ocultarPareja;
 
     private int primera = -1;
-    private boolean bloqueado = false;
-    private int intentos = 0;
-    private int aciertos = 0;
+    private int segunda = -1;
+    private int intentos;
+    private int aciertos;
 
     public Parejas() {
+        this("Invitado", 8);
+    }
+
+    Parejas(String jugador, int totalParejas) {
+        this.totalParejas = totalParejas;
+        valores = new String[totalParejas * 2];
+        encontrada = new boolean[valores.length];
+        tablero = new Tablero();
+        marcador = new Marcador(jugador, "Parejas");
+        ocultarPareja = new Timer(700, e -> ocultarCartas());
+        ocultarPareja.setRepeats(false);
+
         setTitle("Parejas");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLayout(new BorderLayout(10, 10));
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                ocultarPareja.stop();
+            }
+        });
+        setLayout(new BorderLayout(8, 8));
 
-        lblIntentos.setFont(new Font("SansSerif", Font.BOLD, 18));
-        lblIntentos.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        add(lblIntentos, BorderLayout.NORTH);
+        JPanel cabecera = new JPanel(new BorderLayout());
+        cabecera.add(marcador, BorderLayout.NORTH);
+        cabecera.add(lblIntentos, BorderLayout.SOUTH);
+        add(cabecera, BorderLayout.NORTH);
 
-        JPanel tablero = new JPanel(new GridLayout(4, 4, 6, 6));
-        tablero.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-        for (int i = 0; i < 16; i++) {
-            final int pos = i;
-            cartas[i] = new JButton("?");
-            cartas[i].setFont(new Font("SansSerif", Font.BOLD, 36));
-            cartas[i].setFocusPainted(false);
-            cartas[i].addActionListener(e -> pulsar(pos));
-            tablero.add(cartas[i]);
-        }
+        getRootPane().setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         add(tablero, BorderLayout.CENTER);
 
         JPanel sur = new JPanel(new FlowLayout(FlowLayout.CENTER));
         JButton reiniciar = new JButton("Nueva partida");
-        reiniciar.addActionListener(e -> reiniciar());
+        reiniciar.addActionListener(e -> {
+            reiniciar();
+            tablero.requestFocusInWindow();
+        });
         sur.add(reiniciar);
         add(sur, BorderLayout.SOUTH);
 
         reiniciar();
-        setSize(430, 500);
+        pack();
+        setMinimumSize(getSize());
         setLocationRelativeTo(null);
     }
 
     private void reiniciar() {
+        ocultarPareja.stop();
         List<String> mezcla = new ArrayList<>();
-        for (String s : SIMBOLOS) {
-            mezcla.add(s);
-            mezcla.add(s);
+        for (int i = 0; i < totalParejas; i++) {
+            mezcla.add(SIMBOLOS[i]);
+            mezcla.add(SIMBOLOS[i]);
         }
         Collections.shuffle(mezcla);
-        for (int i = 0; i < 16; i++) {
-            valores[i] = mezcla.get(i);
-            encontrada[i] = false;
-            ocultar(i);
-        }
+        mezcla.toArray(valores);
+        Arrays.fill(encontrada, false);
         primera = -1;
-        bloqueado = false;
+        segunda = -1;
         intentos = 0;
         aciertos = 0;
+        marcador.mostrar(0);
         lblIntentos.setText("Intentos: 0");
+        tablero.repaint();
     }
 
-    private void mostrar(int i) {
-        cartas[i].setText(valores[i]);
+    private void ocultarCartas() {
+        primera = -1;
+        segunda = -1;
+        tablero.repaint();
     }
 
-    private void ocultar(int i) {
-        cartas[i].setText("?");
-        cartas[i].setBackground(null);
-    }
-
-    private void pulsar(int i) {
-        if (bloqueado || encontrada[i] || i == primera) {
+    private void jugar(int i) {
+        if (segunda != -1 || encontrada[i] || i == primera) {
             return;
         }
-        mostrar(i);
         if (primera == -1) {
             primera = i;
             return;
@@ -105,29 +122,48 @@ public class Parejas extends JFrame {
 
         intentos++;
         lblIntentos.setText("Intentos: " + intentos);
-        final int a = primera;
-        final int b = i;
-        primera = -1;
-
-        if (valores[a].equals(valores[b])) {
-            encontrada[a] = true;
-            encontrada[b] = true;
-            cartas[a].setBackground(new Color(150, 220, 150));
-            cartas[b].setBackground(new Color(150, 220, 150));
-            aciertos++;
-            if (aciertos == SIMBOLOS.length) {
-                JOptionPane.showMessageDialog(this,
-                        "¡Enhorabuena! Lo has conseguido en " + intentos + " intentos.");
+        if (valores[primera].equals(valores[i])) {
+            encontrada[primera] = true;
+            encontrada[i] = true;
+            primera = -1;
+            marcador.mostrar(++aciertos);
+            if (aciertos == totalParejas) {
+                lblIntentos.setText("¡Tablero completado! Intentos: " + intentos);
             }
         } else {
-            bloqueado = true;
-            Timer t = new Timer(700, e -> {
-                ocultar(a);
-                ocultar(b);
-                bloqueado = false;
-            });
-            t.setRepeats(false);
-            t.start();
+            segunda = i;
+            ocultarPareja.start();
+        }
+    }
+
+    private class Tablero extends TableroCuadricula {
+        private static final long serialVersionUID = 1L;
+
+        Tablero() {
+            super(valores.length / COLUMNAS, COLUMNAS, 95);
+        }
+
+        @Override
+        protected void pulsar(int posicion) {
+            jugar(posicion);
+        }
+
+        @Override
+        protected void pintarCasilla(Graphics2D g, int posicion, int ancho, int alto) {
+            boolean visible = encontrada[posicion] || posicion == primera || posicion == segunda;
+            if (encontrada[posicion]) {
+                g.setColor(new Color(191, 232, 210));
+            } else {
+                g.setColor(visible ? Color.WHITE : new Color(47, 72, 131));
+            }
+            g.fillRoundRect(3, 3, ancho - 6, alto - 6, 18, 18);
+
+            String simbolo = visible ? valores[posicion] : "?";
+            g.setColor(visible ? new Color(29, 48, 86) : Color.WHITE);
+            g.setFont(new Font("SansSerif", Font.BOLD, Math.min(ancho, alto) / 2));
+            FontMetrics medidas = g.getFontMetrics();
+            g.drawString(simbolo, (ancho - medidas.stringWidth(simbolo)) / 2,
+                    (alto + medidas.getAscent() - medidas.getDescent()) / 2);
         }
     }
 }

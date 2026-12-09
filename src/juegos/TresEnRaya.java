@@ -1,10 +1,12 @@
 package juegos;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.GridLayout;
+import java.awt.Graphics2D;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import javax.swing.BorderFactory;
@@ -14,7 +16,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
-/** Tres en raya: tú juegas con X y la máquina con O. */
+/** Tres en raya: el jugador juega con X y la máquina con O. */
 public class TresEnRaya extends JFrame {
 
     private static final long serialVersionUID = 1L;
@@ -24,30 +26,33 @@ public class TresEnRaya extends JFrame {
         {0, 4, 8}, {2, 4, 6}
     };
 
-    private final JButton[] casillas = new JButton[9];
+    private final char[] casillas = new char[9];
     private final JLabel estado = new JLabel("Tu turno (X)", SwingConstants.CENTER);
     private final Random azar = new Random();
-    private boolean terminada = false;
+    private final boolean maquinaFacil;
+    private final Marcador marcador;
+    private final Tablero tablero = new Tablero();
+    private int[] lineaGanadora;
+    private boolean terminada;
+    private int victorias;
 
     public TresEnRaya() {
+        this("Invitado", false);
+    }
+
+    TresEnRaya(String jugador, boolean maquinaFacil) {
+        this.maquinaFacil = maquinaFacil;
+        marcador = new Marcador(jugador, "Victorias");
         setTitle("Tres en raya");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLayout(new BorderLayout(10, 10));
+        setLayout(new BorderLayout(8, 8));
 
-        estado.setFont(new Font("SansSerif", Font.BOLD, 18));
-        estado.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        add(estado, BorderLayout.NORTH);
+        JPanel cabecera = new JPanel(new BorderLayout());
+        cabecera.add(marcador, BorderLayout.NORTH);
+        cabecera.add(estado, BorderLayout.SOUTH);
+        add(cabecera, BorderLayout.NORTH);
 
-        JPanel tablero = new JPanel(new GridLayout(3, 3, 5, 5));
-        tablero.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-        for (int i = 0; i < 9; i++) {
-            final int pos = i;
-            casillas[i] = new JButton("");
-            casillas[i].setFont(new Font("SansSerif", Font.BOLD, 50));
-            casillas[i].setFocusPainted(false);
-            casillas[i].addActionListener(e -> jugar(pos));
-            tablero.add(casillas[i]);
-        }
+        getRootPane().setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         add(tablero, BorderLayout.CENTER);
 
         JPanel sur = new JPanel(new FlowLayout(FlowLayout.CENTER));
@@ -56,87 +61,118 @@ public class TresEnRaya extends JFrame {
         sur.add(reiniciar);
         add(sur, BorderLayout.SOUTH);
 
-        setSize(380, 460);
+        pack();
+        setMinimumSize(getSize());
         setLocationRelativeTo(null);
     }
 
     private void jugar(int pos) {
-        if (terminada || !casillas[pos].getText().isEmpty()) {
+        if (terminada || casillas[pos] != 0) {
             return;
         }
-        poner(pos, "X");
-        if (comprobarFin("X")) {
-            return;
-        }
-        // Turno de la máquina
-        poner(elegirJugadaMaquina(), "O");
-        comprobarFin("O");
-    }
 
-    private void poner(int pos, String ficha) {
-        casillas[pos].setText(ficha);
-        casillas[pos].setForeground(ficha.equals("X")
-                ? new java.awt.Color(200, 50, 50) : new java.awt.Color(40, 100, 200));
+        casillas[pos] = 'X';
+        if (!comprobarFin('X')) {
+            casillas[elegirJugadaMaquina()] = 'O';
+            comprobarFin('O');
+        }
     }
 
     private int elegirJugadaMaquina() {
-        int j = buscarJugada("O");          // ganar
-        if (j == -1) j = buscarJugada("X"); // bloquear
-        if (j == -1 && casillas[4].getText().isEmpty()) j = 4;
-        if (j == -1) {
-            List<Integer> libres = new ArrayList<>();
-            for (int i = 0; i < 9; i++) {
-                if (casillas[i].getText().isEmpty()) libres.add(i);
-            }
-            j = libres.get(azar.nextInt(libres.size()));
+        if (!maquinaFacil) {
+            int jugada = buscarJugada('O');
+            if (jugada == -1) jugada = buscarJugada('X');
+            if (jugada != -1) return jugada;
+            if (casillas[4] == 0) return 4;
         }
-        return j;
+
+        List<Integer> libres = new ArrayList<>();
+        for (int i = 0; i < casillas.length; i++) {
+            if (casillas[i] == 0) libres.add(i);
+        }
+        return libres.get(azar.nextInt(libres.size()));
     }
 
     /** Devuelve la casilla libre que completa dos fichas iguales en línea, o -1. */
-    private int buscarJugada(String ficha) {
-        for (int[] l : LINEAS) {
+    private int buscarJugada(char ficha) {
+        for (int[] linea : LINEAS) {
             int cuenta = 0;
-            int vacio = -1;
-            for (int p : l) {
-                String t = casillas[p].getText();
-                if (t.equals(ficha)) cuenta++;
-                else if (t.isEmpty()) vacio = p;
+            int vacia = -1;
+            for (int pos : linea) {
+                if (casillas[pos] == ficha) cuenta++;
+                else if (casillas[pos] == 0) vacia = pos;
             }
-            if (cuenta == 2 && vacio >= 0) return vacio;
+            if (cuenta == 2 && vacia >= 0) return vacia;
         }
         return -1;
     }
 
-    /** Comprueba si ha ganado la ficha indicada o si hay empate. */
-    private boolean comprobarFin(String ficha) {
-        for (int[] l : LINEAS) {
-            if (casillas[l[0]].getText().equals(ficha)
-                    && casillas[l[1]].getText().equals(ficha)
-                    && casillas[l[2]].getText().equals(ficha)) {
+    private boolean comprobarFin(char ficha) {
+        for (int[] linea : LINEAS) {
+            if (casillas[linea[0]] == ficha
+                    && casillas[linea[1]] == ficha
+                    && casillas[linea[2]] == ficha) {
                 terminada = true;
-                estado.setText(ficha.equals("X") ? "¡Has ganado!" : "Gana la máquina");
+                lineaGanadora = linea;
+                if (ficha == 'X') {
+                    marcador.mostrar(++victorias);
+                    estado.setText("¡Has ganado!");
+                } else {
+                    estado.setText("Gana la máquina");
+                }
                 return true;
             }
         }
-        boolean llena = true;
-        for (JButton b : casillas) {
-            if (b.getText().isEmpty()) llena = false;
+
+        for (char casilla : casillas) {
+            if (casilla == 0) return false;
         }
-        if (llena) {
-            terminada = true;
-            estado.setText("Empate");
-            return true;
-        }
-        estado.setText("Tu turno (X)");
-        return false;
+        terminada = true;
+        estado.setText("Empate");
+        return true;
     }
 
     private void reiniciar() {
-        for (JButton b : casillas) {
-            b.setText("");
-        }
+        Arrays.fill(casillas, (char) 0);
+        lineaGanadora = null;
         terminada = false;
         estado.setText("Tu turno (X)");
+        tablero.repaint();
+        tablero.requestFocusInWindow();
+    }
+
+    private class Tablero extends TableroCuadricula {
+        private static final long serialVersionUID = 1L;
+
+        Tablero() {
+            super(3, 3, 112);
+        }
+
+        @Override
+        protected void pulsar(int posicion) {
+            jugar(posicion);
+        }
+
+        @Override
+        protected void pintarCasilla(Graphics2D g, int posicion, int ancho, int alto) {
+            boolean ganadora = lineaGanadora != null && (posicion == lineaGanadora[0]
+                    || posicion == lineaGanadora[1] || posicion == lineaGanadora[2]);
+            g.setColor(ganadora ? new Color(200, 237, 211) : Color.WHITE);
+            g.fillRoundRect(3, 3, ancho - 6, alto - 6, 18, 18);
+
+            int radio = Math.min(ancho, alto) / 4;
+            int x = ancho / 2 - radio;
+            int y = alto / 2 - radio;
+            int lado = radio * 2;
+            g.setStroke(new BasicStroke(6, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            if (casillas[posicion] == 'X') {
+                g.setColor(new Color(174, 49, 64));
+                g.drawLine(x, y, x + lado, y + lado);
+                g.drawLine(x + lado, y, x, y + lado);
+            } else if (casillas[posicion] == 'O') {
+                g.setColor(new Color(37, 91, 174));
+                g.drawOval(x, y, lado, lado);
+            }
+        }
     }
 }

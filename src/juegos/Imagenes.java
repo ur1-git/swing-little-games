@@ -26,8 +26,10 @@ public class Imagenes {
         if (f.exists()) {
             try {
                 BufferedImage img = ImageIO.read(f);
-                Image escalada = img.getScaledInstance(w, h, Image.SCALE_SMOOTH);
-                return new ImageIcon(escalada);
+                if (img != null) {
+                    Image escalada = img.getScaledInstance(w, h, Image.SCALE_SMOOTH);
+                    return new ImageIcon(escalada);
+                }
             } catch (IOException e) {
                 // si falla la lectura, dibujamos la imagen por código
             }

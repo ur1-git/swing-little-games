@@ -5,13 +5,18 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.HierarchyEvent;
+import java.util.function.BiFunction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.JTextField;
 
 /**
  * Ventana principal: una imagen de cabecera y una tarjeta por juego.
@@ -23,6 +28,9 @@ import javax.swing.SwingUtilities;
 public class Lanzador extends JFrame {
 
     private static final long serialVersionUID = 1L;
+    private static final int[] INTENTOS_ADIVINA = {10, 7, 5};
+    private static final int[] INTERVALOS_SNAKE = {170, 120, 85};
+    private String ultimoNombre = "";
 
     public Lanzador() {
         setTitle("Sala de juegos");
@@ -39,10 +47,19 @@ public class Lanzador extends JFrame {
         JPanel juegos = new JPanel(new GridLayout(1, 4, 15, 0));
         juegos.setBorder(BorderFactory.createEmptyBorder(0, 15, 0, 15));
 
-        juegos.add(crearTarjeta("Tres en raya", "tres", () -> new TresEnRaya().setVisible(true)));
-        juegos.add(crearTarjeta("Parejas", "parejas", () -> new Parejas().setVisible(true)));
-        juegos.add(crearTarjeta("Adivina el número", "adivina", () -> new Adivina().setVisible(true)));
-        juegos.add(crearTarjeta("Snake", "snake", () -> new Snake().setVisible(true)));
+        juegos.add(crearTarjeta("Tres en raya", "tres", () -> configurar(
+                "Tres en raya", "Máquina", new String[]{"Fácil", "Normal"}, 1,
+                (nombre, nivel) -> new TresEnRaya(nombre, nivel == 0))));
+        juegos.add(crearTarjeta("Parejas", "parejas", () -> configurar(
+                "Parejas", "Tablero", new String[]{"4 parejas", "6 parejas", "8 parejas"}, 2,
+                (nombre, nivel) -> new Parejas(nombre, 4 + nivel * 2))));
+        juegos.add(crearTarjeta("Adivina el número", "adivina", () -> configurar(
+                "Adivina el número", "Dificultad",
+                new String[]{"Fácil (10 intentos)", "Normal (7 intentos)", "Difícil (5 intentos)"}, 1,
+                (nombre, nivel) -> new Adivina(nombre, INTENTOS_ADIVINA[nivel]))));
+        juegos.add(crearTarjeta("Snake", "snake", () -> configurar(
+                "Snake", "Velocidad", new String[]{"Lenta", "Normal", "Rápida"}, 1,
+                (nombre, nivel) -> new Snake(nombre, INTERVALOS_SNAKE[nivel]))));
         add(juegos, BorderLayout.CENTER);
 
         // Botón salir
@@ -77,6 +94,41 @@ public class Lanzador extends JFrame {
         tarjeta.add(jugar, BorderLayout.SOUTH);
 
         return tarjeta;
+    }
+
+    private void configurar(String titulo, String ajuste, String[] opciones, int seleccion,
+                             BiFunction<String, Integer, JFrame> crearJuego) {
+        JTextField nombre = new JTextField(ultimoNombre, 24);
+        JComboBox<String> lista = new JComboBox<>(opciones);
+        lista.setSelectedIndex(seleccion);
+        JLabel etiquetaNombre = new JLabel("Nombre");
+        etiquetaNombre.setLabelFor(nombre);
+        JLabel etiquetaAjuste = new JLabel(ajuste);
+        etiquetaAjuste.setLabelFor(lista);
+
+        JPanel configuracion = new JPanel(new GridLayout(0, 2, 8, 8));
+        configuracion.add(etiquetaNombre);
+        configuracion.add(nombre);
+        configuracion.add(etiquetaAjuste);
+        configuracion.add(lista);
+        nombre.addHierarchyListener(evento -> {
+            if ((evento.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && nombre.isShowing()) {
+                SwingUtilities.invokeLater(nombre::requestFocusInWindow);
+            }
+        });
+
+        String[] botones = {"Jugar", "Cancelar"};
+        while (JOptionPane.showOptionDialog(this, configuracion, titulo, JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE, null, botones, botones[0]) == JOptionPane.OK_OPTION) {
+            String jugador = nombre.getText().trim();
+            if (!jugador.isEmpty() && jugador.length() <= 24) {
+                ultimoNombre = jugador;
+                crearJuego.apply(jugador, lista.getSelectedIndex()).setVisible(true);
+                return;
+            }
+            JOptionPane.showMessageDialog(this, "Introduce un nombre de entre 1 y 24 caracteres.",
+                    titulo, JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     public static void main(String[] args) {
