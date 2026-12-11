@@ -13,9 +13,11 @@ import javax.swing.SwingConstants;
 final class Marcador extends JPanel {
 
     private static final long serialVersionUID = 1L;
+    // Cada juego guarda sus propios puntos. Este panel solo conserva la etiqueta que los enseña.
     private final JLabel valor = new JLabel("0", SwingConstants.CENTER);
 
     Marcador(String jugador, String etiqueta) {
+        // El nombre y la caja de puntos quedan uno al lado del otro, centrados.
         super(new FlowLayout(FlowLayout.CENTER, 18, 5));
 
         JLabel nombre = new JLabel("Jugador: " + jugador);
@@ -23,6 +25,8 @@ final class Marcador extends JPanel {
         add(nombre);
 
         valor.setFont(valor.getFont().deriveFont(Font.BOLD, 16f));
+        // Dentro de la caja ponemos el título arriba y el número en el centro.
+        // El borde compuesto combina una línea visible por fuera y un margen vacío por dentro.
         JPanel casilla = new JPanel(new BorderLayout(0, 3));
         casilla.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(112, 124, 149)),
@@ -32,6 +36,7 @@ final class Marcador extends JPanel {
         add(casilla);
     }
 
+    // Los juegos llaman a este método cada vez que cambia su puntuación.
     void mostrar(int puntuacion) {
         valor.setText(Integer.toString(puntuacion));
     }

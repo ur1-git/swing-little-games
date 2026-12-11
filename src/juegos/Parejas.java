@@ -24,10 +24,12 @@ import javax.swing.Timer;
 public class Parejas extends JFrame {
 
     private static final long serialVersionUID = 1L;
+    // Hay un símbolo distinto para cada pareja y siempre usamos cuatro columnas.
     private static final String[] SIMBOLOS = {"★", "♥", "♦", "♣", "♠", "●", "▲", "■"};
     private static final int COLUMNAS = 4;
 
     private final int totalParejas;
+    // Los dos arrays usan el mismo índice. Uno guarda el símbolo y el otro si la carta ya se acertó.
     private final String[] valores;
     private final boolean[] encontrada;
     private final JLabel lblIntentos = new JLabel("Intentos: 0", SwingConstants.CENTER);
@@ -35,11 +37,13 @@ public class Parejas extends JFrame {
     private final Tablero tablero;
     private final Timer ocultarPareja;
 
+    // El -1 significa que todavía no hemos levantado esa carta. Los intentos se cuentan de dos en dos cartas.
     private int primera = -1;
     private int segunda = -1;
     private int intentos;
     private int aciertos;
 
+    // Con los ajustes por defecto se usan los ocho símbolos.
     public Parejas() {
         this("Invitado", 8);
     }
@@ -50,6 +54,7 @@ public class Parejas extends JFrame {
         encontrada = new boolean[valores.length];
         tablero = new Tablero();
         marcador = new Marcador(jugador, "Parejas");
+        // Dejamos ver una pareja equivocada durante 700 ms. El temporizador de Swing se dispara una sola vez.
         ocultarPareja = new Timer(700, e -> ocultarCartas());
         ocultarPareja.setRepeats(false);
 
@@ -58,11 +63,13 @@ public class Parejas extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent e) {
+                // Al cerrar la ventana cancelamos cualquier vuelta de cartas pendiente.
                 ocultarPareja.stop();
             }
         });
         setLayout(new BorderLayout(8, 8));
 
+        // El marcador y los intentos van arriba, las cartas en medio y el botón de reinicio abajo.
         JPanel cabecera = new JPanel(new BorderLayout());
         cabecera.add(marcador, BorderLayout.NORTH);
         cabecera.add(lblIntentos, BorderLayout.SOUTH);
@@ -73,6 +80,7 @@ public class Parejas extends JFrame {
 
         JPanel sur = new JPanel(new FlowLayout(FlowLayout.CENTER));
         JButton reiniciar = new JButton("Nueva partida");
+        // Devolvemos el foco al tablero para que se pueda seguir con el teclado.
         reiniciar.addActionListener(e -> {
             reiniciar();
             tablero.requestFocusInWindow();
@@ -87,7 +95,9 @@ public class Parejas extends JFrame {
     }
 
     private void reiniciar() {
+        // La espera de la ronda anterior se cancela antes de repartir las cartas nuevas.
         ocultarPareja.stop();
+        // Metemos dos copias de cada símbolo, barajamos y pasamos la lista al array del tablero.
         List<String> mezcla = new ArrayList<>();
         for (int i = 0; i < totalParejas; i++) {
             mezcla.add(SIMBOLOS[i]);
@@ -95,6 +105,7 @@ public class Parejas extends JFrame {
         }
         Collections.shuffle(mezcla);
         mezcla.toArray(valores);
+        // Todas las cartas vuelven boca abajo. Borramos las selecciones y los contadores.
         Arrays.fill(encontrada, false);
         primera = -1;
         segunda = -1;
@@ -105,6 +116,7 @@ public class Parejas extends JFrame {
         tablero.repaint();
     }
 
+    // El temporizador borra la selección temporal. Las parejas acertadas siguen visibles.
     private void ocultarCartas() {
         primera = -1;
         segunda = -1;
@@ -112,17 +124,22 @@ public class Parejas extends JFrame {
     }
 
     private void jugar(int i) {
+        // Ignoramos el clic si hay dos cartas pendientes de ocultar, si esa carta ya se acertó
+        // o si es la misma que acabamos de levantar.
         if (segunda != -1 || encontrada[i] || i == primera) {
             return;
         }
+        // La primera carta se queda abierta mientras el jugador elige con qué compararla.
         if (primera == -1) {
             primera = i;
             return;
         }
 
+        // Levantar una segunda carta completa un intento, sea acierto o fallo.
         intentos++;
         lblIntentos.setText("Intentos: " + intentos);
         if (valores[primera].equals(valores[i])) {
+            // Marcamos las dos como permanentes y liberamos la selección para la siguiente jugada.
             encontrada[primera] = true;
             encontrada[i] = true;
             primera = -1;
@@ -131,6 +148,7 @@ public class Parejas extends JFrame {
                 lblIntentos.setText("¡Tablero completado! Intentos: " + intentos);
             }
         } else {
+            // Guardamos la segunda carta para que se vea hasta que salte el temporizador.
             segunda = i;
             ocultarPareja.start();
         }
@@ -140,6 +158,7 @@ public class Parejas extends JFrame {
         private static final long serialVersionUID = 1L;
 
         Tablero() {
+            // Dividimos el total de cartas entre cuatro para sacar las filas. Cada casilla empieza con 95 píxeles de lado.
             super(valores.length / COLUMNAS, COLUMNAS, 95);
         }
 
@@ -150,6 +169,7 @@ public class Parejas extends JFrame {
 
         @Override
         protected void pintarCasilla(Graphics2D g, int posicion, int ancho, int alto) {
+            // Una carta se ve si ya la acertaste o forma parte del intento actual. Las acertadas van en verde.
             boolean visible = encontrada[posicion] || posicion == primera || posicion == segunda;
             if (encontrada[posicion]) {
                 g.setColor(new Color(191, 232, 210));
@@ -161,6 +181,7 @@ public class Parejas extends JFrame {
             String simbolo = visible ? valores[posicion] : "?";
             g.setColor(visible ? new Color(29, 48, 86) : Color.WHITE);
             g.setFont(new Font("SansSerif", Font.BOLD, Math.min(ancho, alto) / 2));
+            // Medimos el símbolo para centrarlo. drawString usa la línea base, así que ajustamos también la altura.
             FontMetrics medidas = g.getFontMetrics();
             g.drawString(simbolo, (ancho - medidas.stringWidth(simbolo)) / 2,
                     (alto + medidas.getAscent() - medidas.getDescent()) / 2);

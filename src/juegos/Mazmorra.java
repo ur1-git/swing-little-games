@@ -43,22 +43,27 @@ import javax.swing.SwingUtilities;
 final class Mazmorra extends JFrame {
 
     private static final long serialVersionUID = 1L;
+    // Estas medidas tienen que coincidir con las de pixel.js para que Java lea bien los fotogramas.
     private static final int ANCHO = 384;
     private static final int ALTO = 224;
     private static final Color FONDO = new Color(24, 19, 28);
     private static final Color TEXTO = new Color(218, 185, 157);
     private final Pantalla pantalla = new Pantalla();
+    // Swing hace de ventana y Node ejecuta el juego. ordenes es la tubería por la que le mandamos los controles.
     private transient Process motor;
     private transient BufferedWriter ordenes;
+    // Robot nos deja devolver el puntero al centro. ultimoX sirve para medir cuánto se movió desde el evento anterior.
     private transient Robot raton;
     private boolean capturado;
     private int ultimoX;
+    // El hilo lector y el de Swing comparten estos dos campos. volatile hace visibles sus cambios entre hilos.
     private volatile boolean cerrada;
     private transient volatile BufferedImage fotograma;
 
     Mazmorra(String jugador) {
         setTitle("Cripta del Ocaso");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        // Construimos un marco oscuro con el jugador arriba, la imagen en medio y los controles abajo.
         JPanel marco = new JPanel(new BorderLayout());
         marco.setBackground(FONDO);
         marco.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
@@ -72,6 +77,7 @@ final class Mazmorra extends JFrame {
         controles.setBorder(BorderFactory.createEmptyBorder(9, 0, 9, 0));
         add(controles, BorderLayout.SOUTH);
 
+        // Mandamos un mensaje al pulsar y otro al soltar para que Node sepa qué teclas siguen apretadas.
         for (String tecla : new String[]{"W", "A", "S", "D", "LEFT", "RIGHT"}) {
             String codigo = tecla.toLowerCase(Locale.ROOT);
             asociar("pressed " + tecla, () -> enviar("down " + codigo));
@@ -80,6 +86,7 @@ final class Mazmorra extends JFrame {
         asociar(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), this::activar);
         asociar(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), this::pausar);
 
+        // El primer clic izquierdo entra en la partida. Luego el izquierdo ataca y el derecho mantiene la guardia.
         MouseAdapter entrada = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent evento) {
@@ -97,6 +104,7 @@ final class Mazmorra extends JFrame {
             }
 
             @Override
+            // Tanto mover como arrastrar el ratón pueden girar la cámara, incluso con un botón pulsado.
             public void mouseMoved(MouseEvent evento) {
                 mirar(evento);
             }
@@ -110,6 +118,7 @@ final class Mazmorra extends JFrame {
         pantalla.addMouseMotionListener(entrada);
         addWindowFocusListener(new WindowAdapter() {
             @Override
+            // Si cambias de ventana, pausamos y devolvemos el puntero al escritorio.
             public void windowLostFocus(WindowEvent evento) {
                 pausar();
             }
@@ -121,6 +130,7 @@ final class Mazmorra extends JFrame {
         iniciarMotor();
     }
 
+    // La cabecera y la ayuda comparten el color y el tipo de letra. Cada una elige su tamaño.
     private JLabel etiqueta(String texto, int tamano) {
         JLabel etiqueta = new JLabel(texto, SwingConstants.CENTER);
         etiqueta.setForeground(TEXTO);
@@ -133,6 +143,7 @@ final class Mazmorra extends JFrame {
     }
 
     private void asociar(KeyStroke tecla, Runnable accion) {
+        // Asociamos una tecla con una acción mientras esta ventana tenga el foco, aunque otro componente esté seleccionado.
         pantalla.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(tecla, tecla);
         pantalla.getActionMap().put(tecla, new AbstractAction() {
             @Override
@@ -143,6 +154,7 @@ final class Mazmorra extends JFrame {
     }
 
     private void iniciarMotor() {
+        // Las rutas salen de la carpeta de arranque. Primero miramos si viene Node en runtime y, si falta, se busca en el PATH.
         Path programa = Paths.get("mazmorra", "juego.js").toAbsolutePath();
         boolean windows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
         String ejecutable = windows ? "node.exe" : "node";
@@ -153,14 +165,18 @@ final class Mazmorra extends JFrame {
                 return;
             }
             String comando = Files.isRegularFile(incluido) ? incluido.toString() : ejecutable;
+            // stdout lleva los píxeles y stdin recibe los controles. Dejamos stderr aparte para ver los errores.
             motor = new ProcessBuilder(comando, programa.toString())
                     .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            // Las órdenes que espera Node son texto ASCII, una por línea.
             ordenes = new BufferedWriter(new OutputStreamWriter(motor.getOutputStream(), StandardCharsets.US_ASCII));
         } catch (IOException ex) {
             pantalla.error = "No se pudo iniciar Node.js. Usa el paquete portátil o revisa el PATH.";
             return;
         }
 
+        // Leer un fotograma puede quedarse esperando datos. Usamos otro hilo para que Swing siga respondiendo.
+        // Al ser daemon, ese hilo no mantiene viva la aplicación por su cuenta.
         Thread lector = new Thread(this::leerFotogramas, "Fotogramas de Cripta del Ocaso");
         lector.setDaemon(true);
         lector.start();
@@ -169,12 +185,15 @@ final class Mazmorra extends JFrame {
     private void leerFotogramas() {
         try (DataInputStream flujo = new DataInputStream(motor.getInputStream())) {
             while (!cerrada) {
+                // Creamos una imagen de tres bytes por píxel en orden azul, verde y rojo.
+                // readFully espera los bytes de un fotograma completo antes de publicarlo para Swing.
                 BufferedImage imagen = new BufferedImage(ANCHO, ALTO, BufferedImage.TYPE_3BYTE_BGR);
                 flujo.readFully(((DataBufferByte) imagen.getRaster().getDataBuffer()).getData());
                 fotograma = imagen;
                 pantalla.repaint();
             }
         } catch (IOException ex) {
+            // Si se corta la lectura, cambiamos el cursor y el aviso en el hilo de Swing.
             SwingUtilities.invokeLater(() -> {
                 if (!cerrada) {
                     soltarRaton();
@@ -186,10 +205,12 @@ final class Mazmorra extends JFrame {
     }
 
     private void enviar(String orden) {
+        // Solo intentamos escribir si el proceso llegó a arrancar y sigue vivo.
         if (ordenes == null || cerrada || !motor.isAlive()) return;
         try {
             ordenes.write(orden);
             ordenes.newLine();
+            // Vaciamos el búfer para que Node reciba la orden en cuanto pulsamos.
             ordenes.flush();
         } catch (IOException ignored) {
             // El lector mostrará el aviso al cerrarse el proceso.
@@ -198,6 +219,7 @@ final class Mazmorra extends JFrame {
 
     private void activar() {
         if (motor == null || !motor.isAlive() || !pantalla.isShowing()) return;
+        // Enter inicia, reanuda o prepara otra partida. Solo capturamos el cursor una vez.
         enviar("enter");
         if (capturado) return;
         capturado = true;
@@ -205,6 +227,7 @@ final class Mazmorra extends JFrame {
         try {
             raton = new Robot(pantalla.getGraphicsConfiguration().getDevice());
             centrarRaton();
+            // La imagen vacía sirve de cursor invisible mientras estás jugando.
             BufferedImage transparente = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
             pantalla.setCursor(Toolkit.getDefaultToolkit().createCustomCursor(transparente, new Point(), "Juego"));
         } catch (AWTException | SecurityException ex) {
@@ -217,6 +240,8 @@ final class Mazmorra extends JFrame {
         if (!capturado || raton == null) return;
         int x = evento.getX();
         int centro = pantalla.getWidth() / 2;
+        // Enviamos cuánto se movió el ratón en horizontal. Si se alejó del centro, lo recolocamos
+        // para que pueda seguir girando sin quedarse en un borde de la pantalla.
         if (x != ultimoX) enviar("look " + (x - ultimoX));
         if (Math.abs(x - centro) > pantalla.getWidth() / 4
                 || Math.abs(evento.getY() - pantalla.getHeight() / 2) > pantalla.getHeight() / 4) {
@@ -227,11 +252,13 @@ final class Mazmorra extends JFrame {
     }
 
     private void centrarRaton() {
+        // Robot usa coordenadas de todo el escritorio. Sumamos el centro del panel a su posición en pantalla.
         Point origen = pantalla.getLocationOnScreen();
         ultimoX = pantalla.getWidth() / 2;
         raton.mouseMove(origen.x + ultimoX, origen.y + pantalla.getHeight() / 2);
     }
 
+    // Node deja de simular la partida y Swing suelta el ratón.
     private void pausar() {
         enviar("pause");
         soltarRaton();
@@ -245,6 +272,7 @@ final class Mazmorra extends JFrame {
 
     @Override
     public void dispose() {
+        // Avisamos al lector de que la ventana se cierra y terminamos el proceso que producía imágenes.
         cerrada = true;
         if (motor != null) motor.destroy();
         super.dispose();
@@ -262,7 +290,9 @@ final class Mazmorra extends JFrame {
         @Override
         protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
+            // Nos quedamos con una referencia local al último fotograma completo mientras lo pintamos.
             BufferedImage imagen = fotograma;
+            // Si aún no tenemos imagen, enseñamos el mensaje de carga o el error en su sitio.
             if (error != null || imagen == null) {
                 graphics.setColor(TEXTO);
                 String mensaje = error == null ? "Abriendo la cripta…" : error;
@@ -270,6 +300,8 @@ final class Mazmorra extends JFrame {
                 graphics.drawString(mensaje, (getWidth() - ancho) / 2, getHeight() / 2);
                 return;
             }
+            // Elegimos la escala que cabe en ambos ejes, de modo que mantenemos las proporciones.
+            // El vecino más cercano conserva los píxeles definidos al agrandar la imagen.
             double escala = Math.min((double) getWidth() / ANCHO, (double) getHeight() / ALTO);
             int ancho = (int) (ANCHO * escala), alto = (int) (ALTO * escala);
             Graphics2D g = (Graphics2D) graphics.create();

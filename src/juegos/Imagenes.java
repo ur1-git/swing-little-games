@@ -22,10 +22,12 @@ import javax.swing.ImageIcon;
 public class Imagenes {
 
     public static ImageIcon icono(String nombre, int w, int h) {
+        // La clave de la tarjeta se usa como nombre del PNG, con una ruta relativa a la carpeta de arranque.
         File f = new File("imagenes/" + nombre + ".png");
         if (f.exists()) {
             try {
                 BufferedImage img = ImageIO.read(f);
+                // ImageIO puede devolver null si no reconoce el formato. Una imagen válida se escala al tamaño pedido.
                 if (img != null) {
                     Image escalada = img.getScaledInstance(w, h, Image.SCALE_SMOOTH);
                     return new ImageIcon(escalada);
@@ -34,15 +36,18 @@ public class Imagenes {
                 // si falla la lectura, dibujamos la imagen por código
             }
         }
+        // Si no salió un icono del fichero, lo dibujamos aquí.
         return new ImageIcon(dibujar(nombre, w, h));
     }
 
     private static BufferedImage dibujar(String nombre, int w, int h) {
+        // Creamos un lienzo en memoria con transparencia. Activamos el suavizado de formas y letras.
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
+        // Cada clave elige un dibujo. Si no reconocemos la clave, queda un fondo gris.
         switch (nombre) {
             case "banner":
                 dibujarBanner(g, w, h);
@@ -66,11 +71,13 @@ public class Imagenes {
                 g.setColor(Color.GRAY);
                 g.fillRect(0, 0, w, h);
         }
+        // Cerramos el pincel y devolvemos la imagen que acabamos de dibujar.
         g.dispose();
         return img;
     }
 
     private static void dibujarBanner(Graphics2D g, int w, int h) {
+        // El degradado cruza el banner en diagonal. Encima van unos círculos semitransparentes y el texto.
         g.setPaint(new GradientPaint(0, 0, new Color(30, 50, 110), w, h, new Color(120, 40, 140)));
         g.fillRoundRect(0, 0, w, h, 30, 30);
         g.setColor(new Color(255, 255, 255, 40));
@@ -86,6 +93,7 @@ public class Imagenes {
 
     private static void dibujarTresEnRaya(Graphics2D g, int w, int h) {
         fondo(g, w, h, new Color(250, 244, 225));
+        // Usamos un trazo redondeado y colocamos las líneas a tercios para formar la cuadrícula.
         g.setStroke(new BasicStroke(w / 28f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.setColor(new Color(70, 70, 70));
         g.drawLine(w / 3, h / 8, w / 3, h - h / 8);
@@ -108,6 +116,7 @@ public class Imagenes {
 
     private static void dibujarParejas(Graphics2D g, int w, int h) {
         fondo(g, w, h, new Color(225, 240, 250));
+        // Las cartas ocupan dos quintos del ancho y tres quintos del alto. Van centradas a la misma altura.
         int cw = w * 2 / 5;
         int ch = h * 3 / 5;
         int y = (h - ch) / 2;
@@ -123,6 +132,7 @@ public class Imagenes {
 
     private static void dibujarAdivina(Graphics2D g, int w, int h) {
         fondo(g, w, h, new Color(255, 248, 210));
+        // El círculo toma el lado más corto como referencia para que siempre quepa. Dentro van la pregunta y el rango.
         int d = Math.min(w, h) * 3 / 4;
         g.setColor(new Color(245, 190, 40));
         g.fillOval((w - d) / 2, (h - d) / 2, d, d);
@@ -135,6 +145,7 @@ public class Imagenes {
 
     private static void dibujarSnake(Graphics2D g, int w, int h) {
         fondo(g, w, h, new Color(25, 60, 35));
+        // Definimos una cuadrícula imaginaria y usamos pares de índices para dibujar el cuerpo de la serpiente.
         int c = w / 8;
         g.setColor(new Color(110, 220, 90));
         int[][] cuerpo = {{1, 5}, {2, 5}, {3, 5}, {3, 4}, {3, 3}, {4, 3}, {5, 3}};
@@ -143,10 +154,12 @@ public class Imagenes {
         }
         g.setColor(Color.WHITE);
         g.fillOval(5 * c + c / 4, 2 * c + c / 4, c / 6, c / 6);
+        // El punto blanco de arriba es el ojo. Ahora dibujamos la comida en rojo.
         g.setColor(new Color(220, 40, 40));
         g.fillOval(6 * c + 4, 5 * c, c - 8, c - 8);
     }
 
+    // Este fondo redondeado se comparte entre los iconos de las tarjetas.
     private static void fondo(Graphics2D g, int w, int h, Color c) {
         g.setColor(c);
         g.fillRoundRect(0, 0, w, h, 24, 24);
@@ -154,6 +167,7 @@ public class Imagenes {
 
     private static void dibujarCripta(Graphics2D g, int w, int h) {
         fondo(g, w, h, new Color(34, 26, 39));
+        // Dibujamos la cripta con rectángulos sobre una cuadrícula de 16 unidades centrada en el icono.
         int unidad = Math.min(w, h) / 18;
         int x = (w - unidad * 16) / 2;
         int y = (h - unidad * 16) / 2;
@@ -161,9 +175,11 @@ public class Imagenes {
         g.fillRect(x + unidad * 2, y + unidad * 5, unidad * 12, unidad * 10);
         g.fillRect(x + unidad * 4, y + unidad * 3, unidad * 8, unidad * 3);
         g.fillRect(x + unidad * 6, y + unidad * 2, unidad * 4, unidad * 2);
+        // Sobre la silueta de piedra marcamos el hueco oscuro del arco.
         g.setColor(new Color(47, 33, 47));
         g.fillRect(x + unidad * 4, y + unidad * 6, unidad * 8, unidad * 9);
         g.fillRect(x + unidad * 6, y + unidad * 4, unidad * 4, unidad * 2);
+        // Las capas claras y oscuras de rectángulos forman la figura dentro del arco.
         g.setColor(new Color(195, 141, 93));
         g.fillRect(x + unidad * 7, y + unidad * 6, unidad * 2, unidad * 7);
         g.setColor(new Color(236, 208, 174));
@@ -174,6 +190,8 @@ public class Imagenes {
     }
 
     private static void centrado(Graphics2D g, String s, int cx, int cy) {
+        // Java dibuja el texto desde la izquierda y sobre una línea base.
+        // Restamos medio ancho y ajustamos por las alturas que suben y bajan de esa línea.
         FontMetrics fm = g.getFontMetrics();
         g.drawString(s, cx - fm.stringWidth(s) / 2, cy + (fm.getAscent() - fm.getDescent()) / 2);
     }
