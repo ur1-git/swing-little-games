@@ -28,10 +28,12 @@ public class Parejas extends JFrame {
     private static final String[] SIMBOLOS = {"★", "♥", "♦", "♣", "♠", "●", "▲", "■"};
     private static final int COLUMNAS = 4;
 
+    // Esta cantidad viene del catálogo y fija el tamaño de los arrays durante toda la ventana.
     private final int totalParejas;
     // Los dos arrays usan el mismo índice. Uno guarda el símbolo y el otro si la carta ya se acertó.
     private final String[] valores;
     private final boolean[] encontrada;
+    // El contador de intentos va aparte del marcador, que solo muestra aciertos.
     private final JLabel lblIntentos = new JLabel("Intentos: 0", SwingConstants.CENTER);
     private final Marcador marcador;
     private final Tablero tablero;
@@ -50,15 +52,19 @@ public class Parejas extends JFrame {
 
     Parejas(String jugador, int totalParejas) {
         this.totalParejas = totalParejas;
+        // Cada pareja necesita dos huecos, y el array de acertadas necesita exactamente los mismos índices.
         valores = new String[totalParejas * 2];
         encontrada = new boolean[valores.length];
+        // Ya tenemos los arrays cuando creamos el tablero. Su constructor necesita saber cuántas filas salen.
         tablero = new Tablero();
         marcador = new Marcador(jugador, "Parejas");
         // Dejamos ver una pareja equivocada durante 700 ms. El temporizador de Swing se dispara una sola vez.
         ocultarPareja = new Timer(700, e -> ocultarCartas());
+        // El temporizador se queda parado tras ocultar las dos cartas y se vuelve a iniciar en el siguiente fallo.
         ocultarPareja.setRepeats(false);
 
         setTitle("Parejas");
+        // DISPOSE_ON_CLOSE cierra esta partida y provoca el evento que usamos para apagar el temporizador.
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override
@@ -75,6 +81,7 @@ public class Parejas extends JFrame {
         cabecera.add(lblIntentos, BorderLayout.SOUTH);
         add(cabecera, BorderLayout.NORTH);
 
+        // Este margen rodea todo el contenido de la ventana, incluidas las cartas y el botón.
         getRootPane().setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         add(tablero, BorderLayout.CENTER);
 
@@ -89,6 +96,7 @@ public class Parejas extends JFrame {
         add(sur, BorderLayout.SOUTH);
 
         reiniciar();
+        // El tamaño inicial se calcula una vez que el tablero y el resto de los controles están montados.
         pack();
         setMinimumSize(getSize());
         setLocationRelativeTo(null);
@@ -99,14 +107,18 @@ public class Parejas extends JFrame {
         ocultarPareja.stop();
         // Metemos dos copias de cada símbolo, barajamos y pasamos la lista al array del tablero.
         List<String> mezcla = new ArrayList<>();
+        // Tomamos los primeros símbolos del catálogo. Con cuatro parejas entran los cuatro primeros, cada uno dos veces.
         for (int i = 0; i < totalParejas; i++) {
             mezcla.add(SIMBOLOS[i]);
             mezcla.add(SIMBOLOS[i]);
         }
+        // Barajamos los símbolos ya duplicados, de modo que siguen apareciendo exactamente dos veces.
         Collections.shuffle(mezcla);
+        // El array tiene justo la longitud de la lista, así que toArray escribe dentro del array que ya usamos.
         mezcla.toArray(valores);
         // Todas las cartas vuelven boca abajo. Borramos las selecciones y los contadores.
         Arrays.fill(encontrada, false);
+        // Cada selección se guarda como el índice de una carta. El -1 queda fuera del tablero.
         primera = -1;
         segunda = -1;
         intentos = 0;
@@ -137,19 +149,24 @@ public class Parejas extends JFrame {
 
         // Levantar una segunda carta completa un intento, sea acierto o fallo.
         intentos++;
+        // Cada pareja probada aumenta este número, incluidas las que no coinciden.
         lblIntentos.setText("Intentos: " + intentos);
+        // Comparamos el contenido de los dos símbolos. Las cartas se identifican por índice, pero los aciertos por texto.
         if (valores[primera].equals(valores[i])) {
             // Marcamos las dos como permanentes y liberamos la selección para la siguiente jugada.
             encontrada[primera] = true;
             encontrada[i] = true;
             primera = -1;
+            // El ++ va delante para enviar al marcador el total ya incrementado.
             marcador.mostrar(++aciertos);
+            // Cuando todas están acertadas, el propio contador enseña el resultado final junto con los intentos.
             if (aciertos == totalParejas) {
                 lblIntentos.setText("¡Tablero completado! Intentos: " + intentos);
             }
         } else {
             // Guardamos la segunda carta para que se vea hasta que salte el temporizador.
             segunda = i;
+            // Mientras esperamos, segunda tiene un índice válido y eso bloquea temporalmente más jugadas.
             ocultarPareja.start();
         }
     }
@@ -163,6 +180,7 @@ public class Parejas extends JFrame {
         }
 
         @Override
+        // La clase base traduce ratón o teclado a un índice. Aquí entregamos ese índice a las reglas.
         protected void pulsar(int posicion) {
             jugar(posicion);
         }
@@ -176,10 +194,13 @@ public class Parejas extends JFrame {
             } else {
                 g.setColor(visible ? Color.WHITE : new Color(47, 72, 131));
             }
+            // Dejamos un margen de tres píxeles alrededor de cada carta para que se distingan unas de otras.
             g.fillRoundRect(3, 3, ancho - 6, alto - 6, 18, 18);
 
+            // Una carta boca abajo siempre muestra «?». El símbolo de verdad se dibuja cuando queda visible.
             String simbolo = visible ? valores[posicion] : "?";
             g.setColor(visible ? new Color(29, 48, 86) : Color.WHITE);
+            // Basamos el tamaño de letra en el lado más corto para que quepa incluso si la casilla se estira.
             g.setFont(new Font("SansSerif", Font.BOLD, Math.min(ancho, alto) / 2));
             // Medimos el símbolo para centrarlo. drawString usa la línea base, así que ajustamos también la altura.
             FontMetrics medidas = g.getFontMetrics();
